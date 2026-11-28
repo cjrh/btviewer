@@ -37,3 +37,7 @@ Run the file directly. If FUSE is unavailable, run it with `--appimage-extract-a
 - **Audio profile** shows the choices reported by PulseAudio or PipeWire’s PulseAudio service. For most headphones, A2DP gives higher-quality stereo playback. A headset profile such as HFP or HSP enables the microphone, usually with lower playback quality. Choose a playback-only profile for music or a profile with a microphone for calls, where those options are available. The desktop audio session can switch profiles itself, and the displayed selection follows it.
 
 To compare the display with the terminal, run `bluetoothctl show`, `bluetoothctl devices`, `bluetoothctl devices Paired`, and `bluetoothctl devices Connected`. For audio, run `pactl --format=json list cards`.
+
+## License
+
+BT Viewer is licensed under the GNU General Public License, version 3 only. [Full license text](LICENSE)

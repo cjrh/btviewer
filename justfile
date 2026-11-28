@@ -56,6 +56,7 @@ appimage:
     install -Dm755 "$binary" "$appdir/usr/bin/btviewer"
     install -Dm644 packaging/btviewer.desktop "$appdir/$desktop"
     install -Dm644 packaging/btviewer.svg "$appdir/$icon"
+    install -Dm644 LICENSE "$appdir/usr/share/doc/btviewer/LICENSE"
     ln -s usr/bin/btviewer "$appdir/AppRun"
     ln -s "$desktop" "$appdir/btviewer.desktop"
     ln -s "$icon" "$appdir/btviewer.svg"
