@@ -2,6 +2,8 @@
 
 BT Viewer is a Linux Bluetooth manager. It reads controllers and devices directly from BlueZ, the service behind `bluetoothctl`. It refreshes every four seconds and after actions. Pairings, trust, connections, and audio settings all live in the system services.
 
+<img src="sshot.png" alt="BT Viewer scanning for Bluetooth devices, with connected, paired, and nearby devices listed" width="560">
+
 ## Build and run
 
 Download the x86-64 AppImage and make it executable before running it. [GitHub Releases](https://github.com/cjrh/btviewer/releases/latest)
