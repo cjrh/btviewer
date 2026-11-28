@@ -1,0 +1,39 @@
+# BT Viewer
+
+BT Viewer is a Linux Bluetooth manager. It reads controllers and devices directly from BlueZ, the service behind `bluetoothctl`. It refreshes every four seconds and after actions. Pairings, trust, connections, and audio settings all live in the system services.
+
+## Build and run
+
+Install Git, a C compiler and linker, and Rust 1.90 or later. The app runs in a Wayland or X11 desktop session with a wgpu-compatible graphics driver. The first build fetches its Rust dependencies, including the pinned iced-themer revision.
+
+| Distribution | Install Bluetooth and audio tools |
+| --- | --- |
+| Linux Mint, Ubuntu, Debian | `sudo apt install bluez pulseaudio-utils` |
+| Fedora | `sudo dnf install bluez pulseaudio-utils` |
+
+Run from a terminal in your desktop session as your regular user.
+
+```sh
+cargo run --locked
+```
+
+## Build an AppImage
+
+Install `just`, Zig, `curl`, `file`, `binutils`, `desktop-file-utils`, and the `cargo-zigbuild` Cargo subcommand. Put the standalone `appimagetool` executable on your `PATH`. The recipe builds for the current Linux architecture on x86-64 and AArch64. [cargo-zigbuild installation](https://github.com/rust-cross/cargo-zigbuild#installation) · [appimagetool downloads](https://github.com/AppImage/appimagetool/releases)
+
+```sh
+cargo install --locked cargo-zigbuild
+just appimage
+```
+
+The output is `target/appimage/BT-Viewer-<arch>.AppImage`. The recipe targets glibc 2.28, checks the executable's glibc requirements, and uses the statically linked AppImage runtime. The first build downloads and caches that runtime. The running app uses the host's graphics stack, BlueZ service, and `pactl` for audio profiles. [AppImage runtime](https://github.com/AppImage/type2-runtime)
+
+Run the file directly. If FUSE is unavailable, run it with `--appimage-extract-and-run`.
+
+## Manage devices
+
+- **Bluetooth on/off** changes the selected controller’s power. If you have several controllers, choose one from the controller menu.
+- **Scan for devices** starts discovery on that controller. Put the other device into pairing mode, then choose **Pair** and follow any code prompt. Use **Connect** and **Trust** separately as needed. **Remove** forgets the pairing in BlueZ.
+- **Audio profile** shows the choices reported by PulseAudio or PipeWire’s PulseAudio service. For most headphones, A2DP gives higher-quality stereo playback. A headset profile such as HFP or HSP enables the microphone, usually with lower playback quality. Choose a playback-only profile for music or a profile with a microphone for calls, where those options are available. The desktop audio session can switch profiles itself, and the displayed selection follows it.
+
+To compare the display with the terminal, run `bluetoothctl show`, `bluetoothctl devices`, `bluetoothctl devices Paired`, and `bluetoothctl devices Connected`. For audio, run `pactl --format=json list cards`.

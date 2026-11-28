@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=BT Viewer
+Comment=Manage Bluetooth devices and audio profiles
+Exec=btviewer
+Icon=btviewer
+Terminal=false
+Categories=Settings;HardwareSettings;
+StartupWMClass=btviewer

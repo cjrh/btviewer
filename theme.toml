@@ -1,0 +1,15 @@
+name = "Bluetooth"
+
+[palette]
+background = "#101722"
+text = "#ecf2fa"
+primary = "#82b6ff"
+success = "#73dac2"
+warning = "#f4c381"
+danger = "#ff9eaa"
+
+[container]
+background = "#182333"
+border-radius = 14.0
+border-width = 1.0
+border-color = "#2c3b50"
