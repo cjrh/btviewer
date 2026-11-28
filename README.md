@@ -4,6 +4,8 @@ BT Viewer is a Linux Bluetooth manager. It reads controllers and devices directl
 
 ## Build and run
 
+Download the x86-64 AppImage and make it executable before running it. [GitHub Releases](https://github.com/cjrh/btviewer/releases/latest)
+
 Install Git, a C compiler and linker, and Rust 1.90 or later. The app runs in a Wayland or X11 desktop session with a wgpu-compatible graphics driver. The first build fetches its Rust dependencies, including the pinned iced-themer revision.
 
 | Distribution | Install Bluetooth and audio tools |
@@ -29,6 +31,10 @@ just appimage
 The output is `target/appimage/BT-Viewer-<arch>.AppImage`. The recipe targets glibc 2.28, checks the executable's glibc requirements, and uses the statically linked AppImage runtime. The first build downloads and caches that runtime. The running app uses the host's graphics stack, BlueZ service, and `pactl` for audio profiles. [AppImage runtime](https://github.com/AppImage/type2-runtime)
 
 Run the file directly. If FUSE is unavailable, run it with `--appimage-extract-and-run`.
+
+## Publish a release
+
+Install `cargo-release` with `cargo install --locked cargo-release`. From a clean, up-to-date `main`, preview the next version with `cargo release patch`, then run `cargo release patch --execute` to commit the bump and push the tag. Use `minor` or `major` for a larger bump. GitHub Actions builds the x86-64 AppImage from the tag and attaches it to the release after the startup check passes.
 
 ## Manage devices
 
