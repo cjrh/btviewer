@@ -1,6 +1,7 @@
 mod audio;
 mod bluez;
 mod pairing;
+mod tray;
 mod view;
 mod zoom;
 
@@ -24,20 +25,11 @@ fn main() -> iced::Result {
 
     let theme = Arc::new(THEME.parse::<ThemeConfig>().expect("valid embedded theme"));
     let font = theme.font();
-    let app = iced::application(move || boot(Arc::clone(&theme)), update, view::view)
+    let app = iced::daemon(move || boot(Arc::clone(&theme)), update, view::view)
         .title("Bluetooth Manager")
-        .theme(|state: &State| state.theme.theme())
-        .window(window::Settings {
-            size: Size::new(880.0, 740.0),
-            min_size: Some(Size::new(500.0, 430.0)),
-            platform_specific: window::settings::PlatformSpecific {
-                application_id: "btviewer".to_owned(),
-                ..Default::default()
-            },
-            ..Default::default()
-        })
+        .theme(|state: &State, _| state.theme.theme())
         .subscription(subscription)
-        .scale_factor(|state| state.zoom.scale_factor());
+        .scale_factor(|state, _| state.zoom.scale_factor());
 
     match font {
         Some(font) => app.default_font(font).run(),
@@ -48,6 +40,8 @@ fn main() -> iced::Result {
 struct State {
     theme: Arc<ThemeConfig>,
     zoom: zoom::Zoom,
+    window: Option<window::Id>,
+    tray_available: bool,
     bluetooth: Option<Result<bluez::Snapshot, String>>,
     audio: Result<Vec<audio::Card>, String>,
     selected_adapter: Option<OwnedObjectPath>,
@@ -101,6 +95,8 @@ impl State {
 
 #[derive(Debug, Clone)]
 enum Message {
+    Tray(tray::Event),
+    CloseRequested(window::Id),
     Refresh,
     Refreshed(
         Result<bluez::Snapshot, String>,
@@ -126,6 +122,8 @@ fn boot(theme: Arc<ThemeConfig>) -> (State, Task<Message>) {
     let mut state = State {
         theme,
         zoom: zoom::Zoom::default(),
+        window: None,
+        tray_available: false,
         bluetooth: None,
         audio: Ok(Vec::new()),
         selected_adapter: None,
@@ -137,13 +135,19 @@ fn boot(theme: Arc<ThemeConfig>) -> (State, Task<Message>) {
         error: None,
         removal: None,
     };
-    let refresh = refresh(&mut state);
-    (state, refresh)
+    let open = open_window(&mut state);
+    (state, open)
 }
 
-fn subscription(_state: &State) -> Subscription<Message> {
+fn subscription(state: &State) -> Subscription<Message> {
     Subscription::batch([
-        iced::time::every(REFRESH_INTERVAL).map(|_| Message::Refresh),
+        Subscription::run(tray::events).map(Message::Tray),
+        window::close_requests().map(Message::CloseRequested),
+        if state.window.is_some() {
+            iced::time::every(REFRESH_INTERVAL).map(|_| Message::Refresh)
+        } else {
+            Subscription::none()
+        },
         iced::event::listen_with(|event, _, _| match event {
             iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key, modifiers, .. }) => {
                 zoom::shortcut(&key, modifiers).map(Message::Zoom)
@@ -151,6 +155,25 @@ fn subscription(_state: &State) -> Subscription<Message> {
             _ => None,
         }),
     ])
+}
+
+fn open_window(state: &mut State) -> Task<Message> {
+    if let Some(id) = state.window {
+        return window::minimize(id, false).chain(window::gain_focus(id));
+    }
+
+    let (id, open) = window::open(window::Settings {
+        size: Size::new(880.0, 740.0),
+        min_size: Some(Size::new(500.0, 430.0)),
+        exit_on_close_request: false,
+        platform_specific: window::settings::PlatformSpecific {
+            application_id: "btviewer".to_owned(),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    state.window = Some(id);
+    Task::batch([open.discard(), refresh(state)])
 }
 
 fn refresh(state: &mut State) -> Task<Message> {
@@ -166,6 +189,21 @@ fn refresh(state: &mut State) -> Task<Message> {
 
 fn update(state: &mut State, message: Message) -> Task<Message> {
     match message {
+        Message::Tray(tray::Event::Availability(available)) => {
+            state.tray_available = available;
+            if !available && state.window.is_none() {
+                return open_window(state);
+            }
+        }
+        Message::Tray(tray::Event::Open) => return open_window(state),
+        Message::Tray(tray::Event::Quit) => return iced::exit(),
+        Message::CloseRequested(id) if state.window == Some(id) => {
+            if !state.tray_available {
+                return iced::exit();
+            }
+            state.window = None;
+            return window::close(id);
+        }
         Message::Refresh => return refresh(state),
         Message::Refreshed(bluetooth, audio) => {
             state.refreshing = false;

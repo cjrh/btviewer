@@ -23,6 +23,12 @@ Run from a terminal in your desktop session as your regular user.
 cargo run --locked
 ```
 
+## System tray
+
+On desktops with a system tray, closing the window keeps BT Viewer running. Use **Open BT Viewer** to bring the window back or **Quit** to exit. Closing the window exits the app when the desktop has no tray host.
+
+Linux Mint Cinnamon and Fedora KDE Plasma provide tray support through their panels. On Fedora Workstation with GNOME, install `gnome-shell-extension-appindicator` and enable **AppIndicator and KStatusNotifierItem Support** in the Extensions app. [Fedora package](https://packages.fedoraproject.org/pkgs/gnome-shell-extension-appindicator/gnome-shell-extension-appindicator/)
+
 ## Build an AppImage
 
 Install `just`, Zig, `curl`, `file`, `binutils`, `desktop-file-utils`, and the `cargo-zigbuild` Cargo subcommand. Put the standalone `appimagetool` executable on your `PATH`. The recipe builds for the current Linux architecture on x86-64 and AArch64. [cargo-zigbuild installation](https://github.com/rust-cross/cargo-zigbuild#installation) · [appimagetool downloads](https://github.com/AppImage/appimagetool/releases)

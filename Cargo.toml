@@ -11,6 +11,7 @@ iced = { version = "0.14", default-features = false, features = [
     "wgpu", "crisp", "tokio", "web-colors", "x11", "wayland",
 ] }
 iced-themer = { git = "https://github.com/cjrh/iced-themer", rev = "83e420d3cc1e4b1a131dfae1366bdae06b559a61" }
+ksni = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "process", "sync", "time"] }

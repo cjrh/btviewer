@@ -18,7 +18,7 @@ const VIEW_MAX_WIDTH: f32 = 1000.0;
 const SIDE_PADDING: f32 = 24.0;
 pub(crate) const PAIRING_INPUT: &str = "pairing-code";
 
-pub(crate) fn view(state: &State) -> Element<'_, Message> {
+pub(crate) fn view(state: &State, _window: iced::window::Id) -> Element<'_, Message> {
     let palette = state.theme.theme().palette();
     let mut heading = row![text("Bluetooth").size(TITLE).width(Fill)]
         .spacing(16)
