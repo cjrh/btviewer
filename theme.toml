@@ -8,8 +8,11 @@ success = "#73dac2"
 warning = "#f4c381"
 danger = "#ff9eaa"
 
+[button]
+border-radius = 5.0
+
 [container]
 background = "#182333"
-border-radius = 14.0
+border-radius = 5.0
 border-width = 1.0
 border-color = "#2c3b50"

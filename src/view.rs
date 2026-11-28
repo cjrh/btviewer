@@ -1,8 +1,8 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use iced::theme::Palette;
+use iced::theme::{Palette, palette};
 use iced::widget::{
-    Column, button, column, container, keyed_column, opaque, pick_list, responsive, row,
+    Column, Container, button, column, container, keyed_column, opaque, pick_list, responsive, row,
     scrollable, stack, text, text_input, toggler,
 };
 use iced::{Alignment, Border, Color, Element, Fill, Shrink, Theme};
@@ -14,6 +14,8 @@ const HEADING: f32 = 19.0;
 const BODY: f32 = 16.0;
 const SMALL: f32 = 14.0;
 const CAPTION: f32 = 13.0;
+const VIEW_MAX_WIDTH: f32 = 1000.0;
+const SIDE_PADDING: f32 = 24.0;
 pub(crate) const PAIRING_INPUT: &str = "pairing-code";
 
 pub(crate) fn view(state: &State) -> Element<'_, Message> {
@@ -30,31 +32,18 @@ pub(crate) fn view(state: &State) -> Element<'_, Message> {
                 .color(palette.primary),
         );
     }
-    heading = heading.push(action("Refresh", secondary, Some(Message::Refresh)));
+    heading = heading.push(action(state, "Refresh", secondary, Some(Message::Refresh)));
 
-    let mut header = column![heading]
-        .spacing(10)
-        .padding([16, 24])
+    let header = container(heading)
+        .padding([16.0, SIDE_PADDING])
         .width(Fill)
-        .max_width(1000);
-
-    if let Some(error) = &state.error {
-        header = header.push(notice(
-            row![
-                text(error).width(Fill),
-                action("Dismiss", button::text, Some(Message::DismissError)),
-            ]
-            .align_y(Alignment::Center)
-            .spacing(12),
-            palette.danger,
-        ));
-    }
+        .max_width(VIEW_MAX_WIDTH);
 
     let mut content = column![]
         .spacing(18)
-        .padding(iced::padding::horizontal(24).bottom(22))
+        .padding(iced::padding::horizontal(SIDE_PADDING).bottom(22))
         .width(Fill)
-        .max_width(1000);
+        .max_width(VIEW_MAX_WIDTH);
     match &state.bluetooth {
         None => content = content.push(notice(text("Reading Bluetooth state…"), palette.primary)),
         Some(Err(error)) => content = content.push(notice(text(error), palette.danger)),
@@ -79,15 +68,20 @@ pub(crate) fn view(state: &State) -> Element<'_, Message> {
     .into();
 
     let dialog = if let Some(pairing) = &state.pairing {
-        Some(pairing_panel(pairing))
+        Some(pairing_panel(state, pairing))
     } else {
         state.removal.as_ref().map(|device| {
             column![
                 text(format!("Remove {}?", device.name)).size(HEADING),
                 text("BlueZ will forget this device and its pairing information.").size(SMALL),
                 row![
-                    action("Cancel", secondary, Some(Message::DismissRemove)),
-                    action("Remove device", button::danger, Some(Message::Remove)),
+                    action(state, "Cancel", secondary, Some(Message::DismissRemove)),
+                    action(
+                        state,
+                        "Remove device",
+                        button::danger,
+                        Some(Message::Remove)
+                    ),
                 ]
                 .spacing(8),
             ]
@@ -95,7 +89,7 @@ pub(crate) fn view(state: &State) -> Element<'_, Message> {
         })
     };
 
-    stack(std::iter::once(main).chain(dialog.map(|dialog| {
+    let dialog = dialog.map(|dialog| {
         opaque(
             container(scrollable(container(panel(state, dialog)).max_width(480)).height(Shrink))
                 .center_x(Fill)
@@ -112,8 +106,27 @@ pub(crate) fn view(state: &State) -> Element<'_, Message> {
                     ..Default::default()
                 }),
         )
-    })))
-    .into()
+    });
+
+    let banner = state.error.as_deref().map(|error| {
+        let banner = notice(
+            row![
+                text(error).width(Fill),
+                action(state, "Dismiss", button::text, Some(Message::DismissError)),
+            ]
+            .align_y(Alignment::Center)
+            .spacing(12),
+            palette.danger,
+        )
+        .max_width(VIEW_MAX_WIDTH - 2.0 * SIDE_PADDING);
+
+        container(opaque(banner))
+            .center_x(Fill)
+            .padding(iced::padding::horizontal(SIDE_PADDING).top(16))
+            .into()
+    });
+
+    stack(std::iter::once(main).chain(dialog).chain(banner)).into()
 }
 
 fn adapter_panel<'a>(
@@ -155,12 +168,14 @@ fn adapter_panel<'a>(
         .filter(|scan| scan.adapter == adapter.path);
     let scan = if let Some(scan) = owning_scan {
         action(
+            state,
             "Stop scan",
             secondary,
             idle.then(|| Message::Bluetooth(bluez::Action::StopScan(scan.clone()))),
         )
     } else {
         action(
+            state,
             "Scan for devices",
             button::primary,
             (idle && adapter.powered && state.scan.is_none())
@@ -239,6 +254,7 @@ fn adapter_panel<'a>(
         row![
             scan,
             action(
+                state,
                 discoverable,
                 secondary,
                 (idle && adapter.powered).then(|| Message::Bluetooth(bluez::Action::Discoverable(
@@ -361,27 +377,32 @@ fn device_panel<'a>(
 ) -> Element<'a, Message> {
     let idle = state.idle();
     let available = idle && adapter.powered && !device.blocked;
-    let mut statuses = row![badge(
-        if device.paired { "Paired" } else { "Unpaired" },
-        muted(palette.text)
-    ),]
+    let mut title = row![
+        text(&device.name).size(BODY),
+        badge(
+            if device.paired { "Paired" } else { "Unpaired" },
+            muted(palette.text),
+        ),
+    ]
+    .align_y(Alignment::Center)
     .spacing(7);
 
     if device.trusted {
-        statuses = statuses.push(badge("Trusted", muted(palette.text)));
+        title = title.push(badge("Trusted", muted(palette.text)));
     }
     if device.blocked {
-        statuses = statuses.push(badge("Blocked", palette.danger));
+        title = title.push(badge("Blocked", palette.danger));
     }
     if let Some(battery) = device.battery {
-        statuses = statuses.push(badge(format!("Battery {battery}%"), palette.success));
+        title = title.push(badge(format!("Battery {battery}%"), palette.success));
     }
     if let Some(rssi) = device.rssi {
-        statuses = statuses.push(badge(format!("{rssi} dBm"), muted(palette.text)));
+        title = title.push(badge(format!("{rssi} dBm"), muted(palette.text)));
     }
 
     let connection = if device.connected {
         action(
+            state,
             "Disconnect",
             secondary,
             (idle && adapter.powered)
@@ -389,6 +410,7 @@ fn device_panel<'a>(
         )
     } else {
         action(
+            state,
             "Connect",
             secondary,
             available.then(|| Message::Bluetooth(bluez::Action::Connect(device.path.clone()))),
@@ -397,6 +419,7 @@ fn device_panel<'a>(
     let mut actions = row![].spacing(7);
     if !device.paired {
         actions = actions.push(action(
+            state,
             "Pair",
             button::primary,
             available.then(|| Message::Pair(device.clone())),
@@ -405,6 +428,7 @@ fn device_panel<'a>(
     actions = actions.push(connection);
     if device.paired || device.trusted || device.connected {
         actions = actions.push(action(
+            state,
             if device.trusted { "Untrust" } else { "Trust" },
             secondary,
             idle.then(|| {
@@ -413,6 +437,7 @@ fn device_panel<'a>(
         ));
     }
     actions = actions.push(action(
+        state,
         "Remove…",
         button::text,
         idle.then(|| Message::ConfirmRemove(device.clone())),
@@ -429,9 +454,8 @@ fn device_panel<'a>(
     };
 
     let info = column![
-        text(&device.name).size(BODY),
+        title.wrap().vertical_spacing(4),
         text(detail).size(SMALL).color(muted(palette.text)),
-        statuses.wrap(),
     ]
     .spacing(4);
 
@@ -504,10 +528,11 @@ fn profile_panel<'a>(card: &'a audio::Card, idle: bool, palette: &Palette) -> El
     profile.into()
 }
 
-fn pairing_panel(pairing: &Pairing) -> Column<'_, Message> {
+fn pairing_panel<'a>(state: &State, pairing: &'a Pairing) -> Column<'a, Message> {
     let mut body =
         column![text(format!("Pair with {}", pairing.device_name)).size(HEADING)].spacing(10);
     let mut buttons = row![action(
+        state,
         "Cancel",
         secondary,
         pairing.cancel.is_some().then_some(Message::CancelPairing)
@@ -529,6 +554,7 @@ fn pairing_panel(pairing: &Pairing) -> Column<'_, Message> {
         }
         if prompt.needs_reply() {
             buttons = buttons.push(action(
+                state,
                 "Confirm",
                 button::primary,
                 valid.then_some(Message::AcceptPairing),
@@ -555,12 +581,12 @@ fn panel<'a>(state: &'a State, content: Column<'a, Message>) -> Element<'a, Mess
         .into()
 }
 
-fn notice<'a>(content: impl Into<Element<'a, Message>>, color: Color) -> Element<'a, Message> {
+fn notice<'a>(content: impl Into<Element<'a, Message>>, color: Color) -> Container<'a, Message> {
     container(content)
         .padding([10, 14])
         .width(Fill)
-        .style(move |_| container::Style {
-            background: Some(Color { a: 0.11, ..color }.into()),
+        .style(move |theme: &Theme| container::Style {
+            background: Some(palette::mix(theme.palette().background, color, 0.11).into()),
             border: Border {
                 color: Color { a: 0.38, ..color },
                 width: 1.0,
@@ -568,7 +594,6 @@ fn notice<'a>(content: impl Into<Element<'a, Message>>, color: Color) -> Element
             },
             ..Default::default()
         })
-        .into()
 }
 
 fn badge(label: impl Into<String>, color: Color) -> Element<'static, Message> {
@@ -586,15 +611,19 @@ fn badge(label: impl Into<String>, color: Color) -> Element<'static, Message> {
 }
 
 fn action<'a>(
+    state: &State,
     label: &'a str,
     style: impl Fn(&iced::Theme, button::Status) -> button::Style + 'a,
     message: Option<Message>,
 ) -> Element<'a, Message> {
+    let button_style = state.theme.button().map(|config| config.style_fn());
     button(text(label).size(SMALL))
         .padding([7, 11])
         .style(move |theme, status| {
             let mut style = style(theme, status);
-            style.border.radius = 7.0.into();
+            style.border.radius = button_style
+                .map(|configured| configured(theme, status).border.radius)
+                .unwrap_or_else(|| 7.0.into());
             style
         })
         .on_press_maybe(message)
