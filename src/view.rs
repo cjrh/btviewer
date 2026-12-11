@@ -3,9 +3,9 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use iced::theme::{Palette, palette};
 use iced::widget::{
     Column, Container, button, column, container, keyed_column, opaque, pick_list, responsive, row,
-    scrollable, stack, text, text_input, toggler,
+    scrollable, stack, svg, text, text_input, toggler,
 };
-use iced::{Alignment, Border, Color, Element, Fill, Shrink, Theme};
+use iced::{Alignment, Border, Color, ContentFit, Element, Fill, Shrink, Size, Theme};
 
 use crate::{Message, Pairing, State, audio, bluez};
 
@@ -126,7 +126,62 @@ pub(crate) fn view(state: &State, _window: iced::window::Id) -> Element<'_, Mess
             .into()
     });
 
-    stack(std::iter::once(main).chain(dialog).chain(banner)).into()
+    stack(
+        [backdrop(palette), main]
+            .into_iter()
+            .chain(dialog)
+            .chain(banner),
+    )
+    .into()
+}
+
+/// Window-filling SVG texture: a faint hexagon lattice over a soft glow, drawn
+/// at the exact window size so the pattern never scales.
+fn backdrop<'a>(palette: Palette) -> Element<'a, Message> {
+    responsive(move |size| {
+        svg(svg::Handle::from_memory(backdrop_svg(size, &palette)))
+            .width(Fill)
+            .height(Fill)
+            .content_fit(ContentFit::None)
+            .into()
+    })
+    .into()
+}
+
+fn backdrop_svg(size: Size, palette: &Palette) -> Vec<u8> {
+    const R: f32 = 18.0; // hexagon circumradius
+    let (w, h) = (size.width.ceil().max(1.0), size.height.ceil().max(1.0));
+    let tile_w = 3f32.sqrt() * R;
+    let half = tile_w / 2.0;
+    let (r05, r1, r2, r25, r3) = (0.5 * R, R, 2.0 * R, 2.5 * R, 3.0 * R);
+    let hex = format!(
+        "M{half} 0V{r05}L{tile_w} {r1}V{r2}L{half} {r25}V{r3}M{half} {r25}L0 {r2}V{r1}L{half} {r05}"
+    );
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">
+<defs>
+<pattern id="hex" width="{tile_w}" height="{r3}" patternUnits="userSpaceOnUse">
+<path d="{hex}" fill="none" stroke="{line}" stroke-opacity="0.045" stroke-width="1"/>
+</pattern>
+<radialGradient id="glow" cx="0.5" cy="0" r="0.9">
+<stop offset="0" stop-color="{glow}" stop-opacity="0.10"/>
+<stop offset="1" stop-color="{glow}" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<rect width="100%" height="100%" fill="{bg}"/>
+<rect width="100%" height="100%" fill="url(#glow)"/>
+<rect width="100%" height="100%" fill="url(#hex)"/>
+</svg>"#,
+        bg = hex_color(palette.background),
+        line = hex_color(palette.text),
+        glow = hex_color(palette.primary),
+    )
+    .into_bytes()
+}
+
+fn hex_color(color: Color) -> String {
+    let [r, g, b, _] = color.into_rgba8();
+    format!("#{r:02x}{g:02x}{b:02x}")
 }
 
 fn adapter_panel<'a>(
